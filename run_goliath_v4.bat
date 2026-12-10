@@ -9,8 +9,8 @@ echo.
 
 :: 1) Önce tarayicida canli GitHub Pages sayfalarini dogrudan ac (hicbir indirmeye gerek kalmadan aninda acilir!)
 echo [1/3] Tarayicida 3B Einstein-Rosen Koprusu (Yesil Kuantum Kupu) ve GOLIATH v4.0 aciliyor...
-start "" "https://berkehanbudak1-byte.github.io/goliath-v4/goliath-wormhole-3d.html"
-start "" "https://berkehanbudak1-byte.github.io/goliath-v4/"
+start "" "https://deswear.github.io/goliath-v4/goliath-wormhole-3d.html"
+start "" "https://deswear.github.io/goliath-v4/"
 
 :: 2) Ayrica yerel kopyayi C:\goliath-v4 altina indir (OneDrive Masaustu yol sorunlarini onlemek icin)
 set "WORKDIR=C:\goliath-v4"
@@ -20,10 +20,10 @@ echo.
 echo [2/3] Dosyalar yerel klasore indiriliyor (%WORKDIR%)...
 where curl.exe >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    curl.exe -sL "https://raw.githubusercontent.com/berkehanbudak1-byte/goliath-v4/main/goliath-wormhole-3d.html" -o "%WORKDIR%\goliath-wormhole-3d.html"
-    curl.exe -sL "https://raw.githubusercontent.com/berkehanbudak1-byte/goliath-v4/main/goliath-v4.0.html" -o "%WORKDIR%\goliath-v4.0.html"
-    curl.exe -sL "https://raw.githubusercontent.com/berkehanbudak1-byte/goliath-v4/main/engine.js" -o "%WORKDIR%\engine.js"
-    curl.exe -sL "https://raw.githubusercontent.com/berkehanbudak1-byte/goliath-v4/main/er_quantum_plasma_model.js" -o "%WORKDIR%\er_quantum_plasma_model.js"
+    curl.exe -sL "https://raw.githubusercontent.com/deswear/goliath-v4/main/goliath-wormhole-3d.html" -o "%WORKDIR%\goliath-wormhole-3d.html"
+    curl.exe -sL "https://raw.githubusercontent.com/deswear/goliath-v4/main/goliath-v4.0.html" -o "%WORKDIR%\goliath-v4.0.html"
+    curl.exe -sL "https://raw.githubusercontent.com/deswear/goliath-v4/main/engine.js" -o "%WORKDIR%\engine.js"
+    curl.exe -sL "https://raw.githubusercontent.com/deswear/goliath-v4/main/er_quantum_plasma_model.js" -o "%WORKDIR%\er_quantum_plasma_model.js"
     echo Yerel dosyalar %WORKDIR% klasorune kaydedildi!
 )
 
