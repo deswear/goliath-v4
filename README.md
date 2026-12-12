@@ -14,11 +14,11 @@ v0.7 simülatöründen başlayan çalışmanın özeti. Bütün sayılar bu mode
 
 | Dosya | Ne |
 |---|---|
-| `goliath-v4.0.html` | Tek dosyalık simülatör (tarayıcıda aç; motor ve H-ATOM kayıtları gömülü) |
-| `engine.js` | Simülasyon motoru (Node ve tarayıcı aynı kodu kullanır; `_runGen()` dış karar arayüzü içerir) |
-| `template.html` + `build.js` | Arayüz şablonu; `node build.js` motoru ve `llm-runs.json` kaydını gömer |
+| `goliath-v4.0.html` / `index.html` | Tek dosyalık simülatör (tarayıcıda aç; motor, H-ATOM kayıtları ve etkileşimli **13.6 TeV Kuantum Tekillik Çarpıştırıcısı** [`X` kısayolu] gömülü) |
+| `engine.js` | Simülasyon motoru (Node ve tarayıcı aynı kodu kullanır; `_runGen()` dış karar arayüzü ve `COLLIDER_SINGULARITY_PRESET` şok/ER ufuk fiziği içerir) |
+| `template.html` + `build.js` | Arayüz şablonu; `node build.js` motoru, `llm-runs.json` kaydını ve katı CSP SHA-256 özetlerini gömer |
 | `run_atom.js` + `analyze_atom.js` + `llm-runs.json` | H-ATOM dış karar arayüzü deneyi, analizi ve 60 koşuluk yeniden oynatılabilir karar kaydı |
-| `validate.js` | Doğrulama paketi: `node validate.js` (20 birim ve hipotez testi) |
+| `validate.js` | Doğrulama paketi: `node validate.js` (birim, hipotez ve çarpıştırıcı tekillik testleri) |
 | `validation-log.txt` | Son doğrulama çıktısı |
 | `WHITEPAPER-GOLIATH.md` + `ONKAYIT-*.md` | Ön kayıtlı deney protokolleri ve teknik makale (`H-KOVAN`, `H-KALKAN`, `H-DISTILL`) |
 | `build_3d.js` → `goliath-3d.html`, `goliath-student-v4.html` | Etkileşimli 3B doğrulama ekranı (`Savunma Kalkanı` seçicisi + 353 parametreli öğrenci MLP) |
