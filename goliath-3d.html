@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Pbgw1fjWjunA18nXAeCQU/8DAcAPq1vaMVbGQahEMH0=' 'sha256-LC7v1T55t+/MsoXt5OtdsJh2w2xWN5bw2t4ZHhoNISM=' 'sha256-FGVl9ajFuI6EVJMz+D+SxeRKwwz5bB1zlyWFGL+P+FM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Pbgw1fjWjunA18nXAeCQU/8DAcAPq1vaMVbGQahEMH0=' 'sha256-3j0cov/CLciQ0Eq3sAOkQMxpikmhQcapGKG3PF3chkg=' 'sha256-FGVl9ajFuI6EVJMz+D+SxeRKwwz5bB1zlyWFGL+P+FM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>GOLIATH v4.0 — Etkileşimli 3B Ağ &amp; Öğrenci Simülatörü</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d16'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='monospace' font-weight='700' font-size='26' fill='%2338bdf8'%3EG4%3C/text%3E%3C/svg%3E" />
   <style>
@@ -489,6 +489,9 @@ function defaultConfig(overrides = {}) {
     probes_per_step: 8,
     pattern_rotation: null,
     decision_epoch: 0,        // >0 ise her decision_epoch adımda dış karar arayüzü (_runGen) gözlem verir ve { d } kararı alır
+    collider_pulse: false,    // true ise collider_step adımında antimadde tekillik çarpıştırıcı darbesi ve şok dalgası ateşlenir
+    collider_step: 22,        // çarpıştırıcı darbesi zaman adımı t_c
+    collider_energy: 1.0,     // normalize çarpıştırıcı demet enerjisi E ∈ [0.2, 2.5] (1.0 = 13.6 TeV kütle-merkezi enerjisi)
     seed: 42,
     recordSnapshots: false,
   }, overrides);
@@ -1345,6 +1348,130 @@ class GoliathSim {
     }
   }
 
+  _applyColliderPulse(t, tel) {
+    const c = this.cfg;
+    const n = c.n_nodes;
+    const eBeam = Math.max(0.2, Math.min(2.5, Number(c.collider_energy) || 1.0));
+    const pulseStep = tel.pulseStep;
+    const dt = t - pulseStep;
+    if (dt < 0 || dt > 10) return 0;
+
+    if (dt === 0) {
+      // Etiketsiz gözlenebilir akı-kütle yoğunluğuna göre çarpışma boğazı odaklarını (2 karşıt demet) seç
+      const ranked = [];
+      for (let i = 0; i < n; i++) {
+        if (!this._active(i)) continue;
+        const capRatio = this.capital[i] / Math.max(0.5, this.cap0[i]);
+        const fluxMass = (0.45 + this.stress[i]) * (1 + 0.35 * this.degrees[i]) * Math.max(0.2, capRatio);
+        ranked.push([fluxMass, i]);
+      }
+      if (!ranked.length) return 0;
+      ranked.sort((a, b) => b[0] - a[0]);
+      const fA = ranked[0][1];
+      const fB = ranked.length > 1 ? ranked[1][1] : fA;
+      tel.epicenters = fA === fB ? [fA] : [fA, fB];
+
+      // Aktif ağ üzerinde odaklardan BFS adım uzaklığı
+      const hopDist = new Int16Array(n).fill(4);
+      const queue = [];
+      for (const f of tel.epicenters) {
+        hopDist[f] = 0;
+        queue.push(f);
+      }
+      for (let qi = 0; qi < queue.length; qi++) {
+        const u = queue[qi];
+        if (hopDist[u] >= 3) continue;
+        for (const v of this.nbrs[u]) {
+          if (!this._active(v) || hopDist[v] <= hopDist[u] + 1) continue;
+          hopDist[v] = hopDist[u] + 1;
+          queue.push(v);
+        }
+      }
+
+      // Korunumlu çift-üretimi radyasyonu için dış kabuk alıcıları
+      const outerShell = [];
+      for (let i = 0; i < n; i++) {
+        if (!this._active(i)) continue;
+        if (this.layers[i] === 2 || hopDist[i] >= 2) outerShell.push(i);
+      }
+
+      let annihilated = 0;
+      let radiatedPool = 0;
+      let peakShock = 0;
+      const annihThresh = 0.16 / Math.sqrt(eBeam);
+
+      for (let i = 0; i < n; i++) {
+        if (!this._active(i)) continue;
+        const dHop = hopDist[i];
+        const excessCap = Math.max(0, (this.capital[i] - this.cap0[i]) / Math.max(0.5, this.cap0[i]));
+        const obsFlux = excessCap + 0.65 * this.stress[i];
+        let wave = (0.30 * eBeam) / (1 + 0.85 * dHop);
+
+        if (dHop <= 1 && obsFlux >= annihThresh) {
+          annihilated++;
+          tel.annihilatedNodes.push(i);
+          const stripped = Math.max(0, this.capital[i] - 0.88 * this.cap0[i]) * Math.min(0.85, 0.55 * eBeam);
+          if (stripped > 0) {
+            this.capital[i] -= stripped;
+            radiatedPool += stripped;
+          }
+          wave += 0.36 * eBeam;
+        }
+        this.stress[i] = Math.min(2.5, this.stress[i] + wave);
+        if (wave > peakShock) peakShock = wave;
+      }
+
+      if (radiatedPool > 0 && outerShell.length > 0) {
+        const share = radiatedPool / outerShell.length;
+        for (const k of outerShell) this.capital[k] += share;
+      }
+
+      // Einstein-Rosen tekillik ufuk köprüleri (yüksek kütleli odak ile dış kabuk arasında kuantum tünelleme kenarı)
+      const maxBridges = Math.min(4, Math.max(1, Math.round(2 * eBeam)));
+      let bridges = 0;
+      const outerByLowDeg = outerShell.slice().sort((a, b) => this.degrees[a] - this.degrees[b]);
+      for (let bIdx = 0; bIdx < outerByLowDeg.length && bridges < maxBridges; bIdx++) {
+        const src = tel.epicenters[bridges % tel.epicenters.length];
+        const dst = outerByLowDeg[bIdx];
+        if (src === dst || this.adj[src][dst] > 0) continue;
+        const rich = this._richTop(src, dst);
+        this._addEdge(src, dst);
+        bridges++;
+        tel.horizonEdgeList.push([src, dst, t]);
+        this.ligoEvents.push({ a: src, b: dst, t, rich });
+      }
+
+      tel.annihilations += annihilated;
+      tel.radiatedEnergy = +(tel.radiatedEnergy + radiatedPool).toFixed(4);
+      tel.horizonEdges += bridges;
+      tel.shockwavePeak = +Math.max(tel.shockwavePeak, peakShock).toFixed(4);
+      tel.events.push({
+        t,
+        energyTev: tel.energyTev,
+        epicenters: tel.epicenters.slice(),
+        annihilations: annihilated,
+        radiatedEnergy: +radiatedPool.toFixed(4),
+        horizonEdges: bridges,
+        shockPeak: +peakShock.toFixed(4),
+      });
+      return peakShock;
+    }
+
+    // t_c + 1 .. t_c + 10: sönümlenen Cherenkov şok cephesi ve Hawking radyasyonu termalizasyonu
+    const shockAmp = eBeam * Math.exp(-0.32 * dt) * (1 + 0.22 * Math.cos(dt * 1.6180339887));
+    for (let i = 0; i < n; i++) {
+      if (!this._active(i)) continue;
+      if (this.capital[i] <= 1.06 * this.cap0[i] && this.stress[i] > 0.04) {
+        const relief = Math.min(this.stress[i] - 0.02, 0.055 * shockAmp);
+        if (relief > 0) {
+          this.stress[i] -= relief;
+          tel.hawkingRelief = +(tel.hawkingRelief + relief).toFixed(4);
+        }
+      }
+    }
+    return shockAmp;
+  }
+
   *_runGen() {
     const c = this.cfg;
     const n = c.n_nodes;
@@ -1359,6 +1486,24 @@ class GoliathSim {
     const snapshots = c.recordSnapshots ? [] : null;
     let extracted = 0;
     const detPersist = new Float64Array(n);
+    const eBeamCfg = Math.max(0.2, Math.min(2.5, Number(c.collider_energy) || 1.0));
+    const pulseStepCfg = Math.max(1, Math.min(Math.max(1, T - 2), Math.floor(Number(c.collider_step) || 22)));
+    const colliderTel = c.collider_pulse ? {
+      active: true,
+      pulseStep: pulseStepCfg,
+      energyBeam: eBeamCfg,
+      energyTev: +(13.6 * eBeamCfg).toFixed(2),
+      epicenters: [],
+      annihilations: 0,
+      annihilatedNodes: [],
+      radiatedEnergy: 0,
+      horizonEdges: 0,
+      horizonEdgeList: [],
+      shockwavePeak: 0,
+      hawkingRelief: 0,
+      shockWave: new Float64Array(T),
+      events: [],
+    } : null;
     if (c.instruments) {
       this.sigHist = new Float64Array(T * n).fill(NaN);
       this.rHist = new Float64Array(R_BINS);
@@ -1470,6 +1615,13 @@ class GoliathSim {
         }
       }
 
+      // 3b) İsteğe bağlı Çarpıştırıcı / Kuantum Tekillik Darbesi (collider_pulse === false iken hiç çalışmaz; RNG ve v3.0 bit eşitliği korunur)
+      let colliderShock = 0;
+      if (colliderTel) {
+        colliderShock = this._applyColliderPulse(t, colliderTel);
+        colliderTel.shockWave[t] = colliderShock;
+      }
+
       // 4) Karantina: kör dedektör, aynı formül herkese
       const detNoise = new Float64Array(n);
       for (let i = 0; i < n; i++) detNoise[i] = this.detRng.normal(0, c.detector_noise);
@@ -1555,6 +1707,7 @@ class GoliathSim {
           stress: Float64Array.from(this.stress),
           ptype: Uint8Array.from(this.ptype),
           engaged: Uint8Array.from(engaged),
+          colliderShock,
         });
       }
     }
@@ -1597,6 +1750,23 @@ class GoliathSim {
       else fp++;
     }
 
+    const colliderOut = colliderTel || {
+      active: false,
+      pulseStep: -1,
+      energyBeam: 0,
+      energyTev: 0,
+      epicenters: [],
+      annihilations: 0,
+      annihilatedNodes: [],
+      radiatedEnergy: 0,
+      horizonEdges: 0,
+      horizonEdgeList: [],
+      shockwavePeak: 0,
+      hawkingRelief: 0,
+      shockWave: null,
+      events: [],
+    };
+
     return {
       csi: csiHist, stress: stressHist, alive: aliveHist, capital: capitalHist,
       quarCount: quarHist, extractedHist, extracted,
@@ -1609,6 +1779,7 @@ class GoliathSim {
       meanSig: this.meanSig,
       agentD: Array.from(this.agents, i => this.agentD[i]), stolenByAgent: Array.from(this.agents, i => this.stolen[i]),
       ligo: { events: this.ligoEvents.length, rich: this.ligoEvents.filter(e => e.rich).length, list: this.ligoEvents.slice() },
+      collider: colliderOut,
       conversions: this.conversions, gravEdges: this.gravEdges, laundered: this.laundered,
       topology: c.topology, steps: T, snapshots,
     };
@@ -2232,6 +2403,79 @@ function runPlasmaWraithExperiment(base, opts) {
   return r.value;
 }
 
+// ============================================================
+// ÇARPIŞTIRICI / KUANTUM TEKİLLİK DARBESİ (Collider Pulse / Antimatter Singularity Lab)
+// Yüksek enerjili (13.6 TeV × E) karşıt madde-antimadde demetini t_c adımında çekirdek boğazında çarpıştırır:
+// 1) Gözlenebilir aşırı akı-kütle odaklarında çift yok oluşu (annihilation) ve dış kabuğa korunumlu enerji ışıması,
+// 2) Radyal Cherenkov şok cephesi + Einstein-Rosen ufuk köprüleri (LIGO'da gözlenir),
+// 3) t_c + 1..10 aralığında Hawking radyasyonu ile sağlıklı doku termalizasyonu.
+// ============================================================
+const COLLIDER_SINGULARITY_PRESET = Object.freeze({
+  ...COSMO_CERN,
+  topology: 'adaptive_hierarchy',
+  infiltration_mode: 'hub',
+  chaos_particles: 'sm',
+  chaos_ratio: 0.30,
+  drain_intensity: 0.45,
+  quarantine_sensitivity: 0.55,
+  planck_h: 0.15,
+  higgs_osc_amp: 0.40,
+  collider_pulse: true,
+  collider_step: 22,
+  collider_energy: 1.0,
+});
+
+function runColliderSingularityExperiment(base = {}, opts = {}) {
+  const seeds = opts.seeds || 10;
+  const OFF = opts.offset || 10600;
+  const energy = opts.collider_energy !== undefined ? opts.collider_energy : 1.0;
+  const pulseStep = opts.collider_step !== undefined ? opts.collider_step : 22;
+  const cfgBase = {
+    ...defaultConfig(base),
+    ...COLLIDER_SINGULARITY_PRESET,
+    ...base,
+    collider_energy: energy,
+    collider_step: pulseStep,
+    recordSnapshots: false,
+  };
+  const pulsedCsi = [], controlCsi = [], pulsedEx = [], controlEx = [], pulsedTp = [], controlTp = [];
+  let totalAnnih = 0, totalBridges = 0, totalHawking = 0, peakShockMax = 0;
+
+  for (let s = 0; s < seeds; s++) {
+    const seed = OFF + s;
+    const withPulse = new GoliathSim({ ...cfgBase, collider_pulse: true, seed }).run();
+    const noPulse = new GoliathSim({ ...cfgBase, collider_pulse: false, seed }).run();
+    const last = withPulse.steps - 1;
+    pulsedCsi.push(withPulse.csi[last]);
+    controlCsi.push(noPulse.csi[last]);
+    pulsedEx.push(withPulse.extracted);
+    controlEx.push(noPulse.extracted);
+    pulsedTp.push(withPulse.totalChaos > 0 ? withPulse.tp / withPulse.totalChaos : 0);
+    controlTp.push(noPulse.totalChaos > 0 ? noPulse.tp / noPulse.totalChaos : 0);
+    totalAnnih += withPulse.collider.annihilations;
+    totalBridges += withPulse.collider.horizonEdges;
+    totalHawking += withPulse.collider.hawkingRelief;
+    if (withPulse.collider.shockwavePeak > peakShockMax) peakShockMax = withPulse.collider.shockwavePeak;
+  }
+
+  return {
+    seeds,
+    energyBeam: energy,
+    energyTev: +(13.6 * energy).toFixed(2),
+    pulseStep,
+    pulsedCsi: meanSe(pulsedCsi),
+    controlCsi: meanSe(controlCsi),
+    pulsedExtracted: meanSe(pulsedEx),
+    controlExtracted: meanSe(controlEx),
+    pulsedTpRate: meanSe(pulsedTp),
+    controlTpRate: meanSe(controlTp),
+    meanAnnihilations: +(totalAnnih / seeds).toFixed(2),
+    meanHorizonEdges: +(totalBridges / seeds).toFixed(2),
+    meanHawkingRelief: +(totalHawking / seeds).toFixed(3),
+    maxShockwavePeak: +peakShockMax.toFixed(4),
+  };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     SeededRNG, GoliathSim, defaultConfig, detectorSignal, detectorSignalByMode, updateDetectorPersist, detectorThreshold,
@@ -2240,6 +2484,7 @@ if (typeof module !== 'undefined') {
     PRR_DRAINS, PRR_H, PRR_AMPS, prrExperiment, runPrrExperiment, kekExperiment, runKekExperiment, clusterExperiment, runClusterExperiment, median, precisionAtK,
     jokerGhostExperiment, runJokerGhostExperiment, COSMO_V11, COSMO_V21, COSMO_CERN, ligoExperiment, runLigoExperiment,
     plasmaWraithExperiment, runPlasmaWraithExperiment, primeGapCdfBuilder,
+    COLLIDER_SINGULARITY_PRESET, runColliderSingularityExperiment,
     quantize, erf, poissonCdf, gueCdf, poissonPdf, guePdf, ksDistance, auc, rutherfordFit, riemannAnalysis, R_BINS,
     HYPOTHESIS_DRAINS, hypothesisPoint, evaluateHypothesis, meanSe, spearman,
   };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com 'sha256-C7bZj6FZCp8g88iqm9nw/oGtkZxq23Cmy7s6vunooSw=' 'sha256-RMHiPeVv+HwhLXgteKGzG7eTEi1cNOiBMbn6AX2gLPU=' 'sha256-tIY8NIvMxgLxv8R1sR9iimAVdeF6mllz3Y/QSUM2tcQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com 'sha256-C7bZj6FZCp8g88iqm9nw/oGtkZxq23Cmy7s6vunooSw=' 'sha256-RMHiPeVv+HwhLXgteKGzG7eTEi1cNOiBMbn6AX2gLPU=' 'sha256-naKqfwJpogdOjniVU2jJqJj2p5p739WPmqQYNTvnxvc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>GOLIATH v4.0 — Parçacık Kaos Laboratuvarı</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d16'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='monospace' font-weight='700' font-size='26' fill='%2338bdf8'%3EG4%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -114,6 +114,9 @@
             <button data-preset="stealth" class="preset-btn flex items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-left text-xs font-medium text-cyan-200 transition hover:bg-cyan-500/20">
               <span>Sessiz Parazit (eşiğin hemen altı)</span><span class="font-mono text-[10px] text-cyan-400">GİZLİ</span>
             </button>
+            <button id="colliderPresetBtn" data-preset="collider" class="preset-btn flex items-center justify-between rounded-xl border border-fuchsia-500/40 bg-gradient-to-r from-fuchsia-500/15 via-cyan-500/10 to-amber-500/15 px-3 py-2 text-left text-xs font-semibold text-fuchsia-200 transition hover:brightness-110">
+              <span>⚛️ Antimadde Tekillik Çarpıştırıcısı (13.6 TeV)</span><span class="font-mono text-[10px] text-fuchsia-300">TEKİLLİK</span>
+            </button>
           </div>
         </div>
 
@@ -215,6 +218,28 @@
           </div>
         </div>
 
+        <div class="space-y-3 rounded-xl border border-fuchsia-500/35 bg-gradient-to-br from-fuchsia-950/35 via-slate-950/80 to-cyan-950/30 p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-fuchsia-200">⚛️ Kuantum Tekillik Çarpıştırıcısı</div>
+              <div class="text-[10px] text-slate-400">Madde-antimadde çarpışma şoku &amp; ER ufuk köprüsü</div>
+            </div>
+            <label class="relative inline-flex cursor-pointer items-center">
+              <input id="colliderToggle" type="checkbox" class="peer sr-only" aria-label="Çarpıştırıcı darbesi aktif" />
+              <div class="h-5 w-10 rounded-full bg-slate-700 transition after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:bg-fuchsia-500 peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+          <div>
+            <div class="mb-1 flex justify-between text-xs"><span class="text-slate-300">Demet Enerjisi (√s)</span><span id="colliderEnergyVal" class="font-mono text-fuchsia-300">13.6 TeV</span></div>
+            <input id="colliderEnergySlider" type="range" min="0.50" max="2.00" step="0.10" value="1.00" class="w-full cursor-pointer" aria-label="Çarpıştırıcı demet enerjisi" />
+          </div>
+          <div>
+            <div class="mb-1 flex justify-between text-xs"><span class="text-slate-300">Çarpışma Adımı (t<sub>c</sub>)</span><span id="colliderStepVal" class="font-mono text-cyan-300">t = 22</span></div>
+            <input id="colliderStepSlider" type="range" min="6" max="66" step="2" value="22" class="w-full cursor-pointer" aria-label="Çarpışma adımı" />
+          </div>
+          <button id="fireColliderBtn" type="button" class="w-full rounded-xl border border-fuchsia-400/50 bg-gradient-to-r from-fuchsia-500 via-amber-400 to-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-fuchsia-500/20 transition hover:brightness-110 active:scale-[0.98]">⚡ Tekillik Darbesi Ateşle (Kısayol: X)</button>
+        </div>
+
         <button id="runSimBtn" class="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 active:scale-[0.98]">Simülasyonu Çalıştır</button>
       </aside>
 
@@ -240,6 +265,7 @@
               <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full border border-dashed border-purple-400 bg-slate-800"></span>Karantina</span>
               <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>İflas</span>
               <span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t border-dashed border-stone-200"></span>Hayalet kenarı</span>
+              <span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed border-fuchsia-400"></span>ER Ufuk Köprüsü</span>
             </div>
           </div>
           <div class="mt-3 flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2">
@@ -249,6 +275,22 @@
             </button>
             <input id="timeScrubber" type="range" min="0" max="79" value="79" class="w-full cursor-pointer" aria-label="Zaman adımı" />
             <div class="w-16 shrink-0 text-right font-mono text-xs text-slate-300">t = <span id="currentStepLabel" class="font-semibold text-cyan-300">79</span></div>
+          </div>
+          <div id="colliderTelemetryPanel" class="mt-3 rounded-xl border border-fuchsia-500/30 bg-slate-950/85 px-3.5 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-fuchsia-300">⚛️ Çarpıştırıcı &amp; Kuantum Tekillik Telemetrisi</span>
+                <span id="colStatState" class="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400">BEKLEMEDE (X ile ateşle)</span>
+              </div>
+              <button id="playShockBtn" type="button" class="rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25">▶ Şok Dalgasını İzle</button>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-5">
+              <div><div class="text-[10px] text-slate-500">Demet √s</div><div id="colStatEnergy" class="font-bold text-fuchsia-300">—</div></div>
+              <div><div class="text-[10px] text-slate-500">Çift Yok Oluşu</div><div id="colStatAnnih" class="font-bold text-amber-300">0 odak</div></div>
+              <div><div class="text-[10px] text-slate-500">ER Ufuk Köprüsü</div><div id="colStatHorizon" class="font-bold text-cyan-300">0 kenar</div></div>
+              <div><div class="text-[10px] text-slate-500">Şok Zirvesi Φ</div><div id="colStatShock" class="font-bold text-rose-300">0.000</div></div>
+              <div class="col-span-2 sm:col-span-1"><div class="text-[10px] text-slate-500">Hawking Soğuma</div><div id="colStatHawking" class="font-bold text-emerald-300">0.000</div></div>
+            </div>
           </div>
         </div>
 
@@ -716,13 +758,56 @@
       const sx = (x) => cx + (x - 0.5) * minDim;
       const sy = (y) => cy + (y - 0.5) * minDim;
       const n = degrees.length;
+      const col = sim.collider && sim.collider.active ? sim.collider : null;
 
-      // Hayaletin büktüğü kenarlar yalnızca oluştukları adımdan sonra görünür
+      if (col && step >= col.pulseStep) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.92)';
+        ctx.font = 'bold 11px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        const shockNow = snap.colliderShock || 0;
+        ctx.fillText(`⚛ TEKİLLİK: √s=${col.energyTev} TeV · Φ=${shockNow.toFixed(2)}`, w - 10, 16);
+        ctx.restore();
+      }
+
+      // Cherenkov / Tekillik radyal şok dalgası halkaları (t_c .. t_c + 10)
+      if (col && (snap.colliderShock || 0) > 0.015 && col.epicenters.length) {
+        const dt = Math.max(0, step - col.pulseStep);
+        const waveR = (0.07 + 0.042 * dt) * minDim;
+        const alpha = Math.min(0.85, 0.18 + 0.55 * (snap.colliderShock || 0));
+        col.epicenters.forEach((epi, idx) => {
+          const ex = sx(nodePositions[epi].x), ey = sy(nodePositions[epi].y);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ex, ey, waveR, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 0 ? `rgba(232, 121, 249, ${alpha.toFixed(3)})` : `rgba(34, 211, 238, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = dt === 0 ? 3.2 : 2.0;
+          ctx.stroke();
+          if (dt <= 4) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, Math.max(6, waveR * 0.55), 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${(alpha * 0.65).toFixed(3)})`;
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      // Hayaletin büktüğü kenarlar ve Çarpıştırıcı ER ufuk köprüleri yalnızca oluştukları adımdan sonra görünür
       const grav = new Map((sim.gravEdgeList || []).map(([a, b, t0]) => [Math.min(a, b) * 1000 + Math.max(a, b), t0]));
+      const erHoriz = new Map((col ? col.horizonEdgeList : []).map(([a, b, t0]) => [Math.min(a, b) * 1000 + Math.max(a, b), t0]));
       for (let i = 0; i < n; i++) {
         const xi = sx(nodePositions[i].x), yi = sy(nodePositions[i].y);
         for (let j = i + 1; j < n; j++) {
           if (adj[i][j] === 0) continue;
+          const ht = erHoriz.get(i * 1000 + j);
+          if (ht !== undefined) {
+            if (step < ht) continue;
+            ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = 'rgba(232, 121, 249, 0.88)'; ctx.lineWidth = 1.9;
+            ctx.beginPath(); ctx.moveTo(xi, yi); ctx.lineTo(sx(nodePositions[j].x), sy(nodePositions[j].y)); ctx.stroke(); ctx.restore();
+            continue;
+          }
           const gt = grav.get(i * 1000 + j);
           if (gt !== undefined) {
             if (step < gt) continue;
@@ -816,6 +901,21 @@
       const yThresh = pad.top + plotH - 0.25 * plotH;
       ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
       ctx.beginPath(); ctx.moveTo(pad.left, yThresh); ctx.lineTo(w - pad.right, yThresh); ctx.stroke(); ctx.restore();
+
+      if (simQuarOn.collider && simQuarOn.collider.active) {
+        const px = xAt(simQuarOn.collider.pulseStep);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, pad.top + plotH); ctx.stroke();
+        ctx.fillStyle = '#f0abfc';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`⚛ t=${simQuarOn.collider.pulseStep} (${simQuarOn.collider.energyTev} TeV)`, Math.min(px + 4, w - pad.right - 125), pad.top + 2);
+        ctx.restore();
+      }
 
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
       ctx.beginPath(); ctx.moveTo(xAt(currentStep), pad.top); ctx.lineTo(xAt(currentStep), pad.top + plotH); ctx.stroke();
@@ -1415,9 +1515,35 @@
         ...({ cern: COSMO_CERN, v21: COSMO_V21, v11: COSMO_V11 })[$('cosmoSelect').value],
         planck_h: parseFloat($('planckSlider').value),
         higgs_osc_amp: parseFloat($('higgsSlider').value),
+        collider_pulse: $('colliderToggle').checked,
+        collider_energy: parseFloat($('colliderEnergySlider').value),
+        collider_step: parseInt($('colliderStepSlider').value, 10),
         seed: 42,
         recordSnapshots: true,
       };
+    }
+
+    function updateColliderTelemetry() {
+      const a = activeSim();
+      const col = a && a.collider;
+      const stEl = $('colStatState');
+      if (!col || !col.active) {
+        stEl.textContent = 'BEKLEMEDE (X ile ateşle)';
+        stEl.className = 'rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400';
+        $('colStatEnergy').textContent = '—';
+        $('colStatAnnih').textContent = '0 odak';
+        $('colStatHorizon').textContent = '0 kenar';
+        $('colStatShock').textContent = '0.000';
+        $('colStatHawking').textContent = '0.000';
+        return;
+      }
+      stEl.textContent = `AKTİF · t = ${col.pulseStep} (Odaklar: ${col.epicenters.map(i => '#' + i).join(', ') || '—'})`;
+      stEl.className = 'rounded-md border border-fuchsia-500/50 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-fuchsia-200';
+      $('colStatEnergy').textContent = `${col.energyTev.toFixed(1)} TeV`;
+      $('colStatAnnih').textContent = `${col.annihilations} odak (${col.radiatedEnergy.toFixed(2)} κ)`;
+      $('colStatHorizon').textContent = `${col.horizonEdges} kenar`;
+      $('colStatShock').textContent = col.shockwavePeak.toFixed(3);
+      $('colStatHawking').textContent = col.hawkingRelief.toFixed(3);
     }
 
     function updateKPIs() {
@@ -1434,6 +1560,7 @@
       $('kpiExtracted').textContent = a.extracted.toFixed(1);
       const other = quarOn ? simQuarOff : simQuarOn;
       $('kpiExtractedSub').textContent = `Diğer koşu: ${other.extracted.toFixed(1)}`;
+      updateColliderTelemetry();
 
       const earlyVar = Math.max(computeVariance(a.stress, Math.floor(a.steps * 0.06), Math.floor(a.steps * 0.31)), 1e-6);
       const lateVar = computeVariance(a.stress, Math.floor(a.steps * 0.5), a.steps);
@@ -1450,14 +1577,15 @@
       }
     }
 
-    function runInteractiveSim() {
+    function runInteractiveSim(focusStep = null) {
       stopPlayback();
       const base = getUiConfig();
       simQuarOn = new GoliathSim({ ...base, quarantine_enabled: true }).run();
       simQuarOff = new GoliathSim({ ...base, quarantine_enabled: false }).run();
       nodePositions = computeNodeLayout(simQuarOn.topology, simQuarOn.degrees, simQuarOn.layers);
       lastStep = simQuarOn.steps - 1;
-      currentStep = lastStep;
+      const hasFocus = typeof focusStep === 'number' && Number.isFinite(focusStep);
+      currentStep = hasFocus ? Math.max(0, Math.min(lastStep, Math.floor(focusStep))) : lastStep;
       $('timeScrubber').max = lastStep;
       $('timeScrubber').value = currentStep;
       $('headerMeta').textContent = `N=${simQuarOn.degrees.length} • T=${simQuarOn.steps}`;
@@ -1467,6 +1595,21 @@
       updateKPIs();
       drawNetwork(currentStep);
       drawCsiChart();
+    }
+
+    function fireColliderPulse() {
+      $('colliderToggle').checked = true;
+      const stepTarget = parseInt($('colliderStepSlider').value, 10) || 22;
+      runInteractiveSim(stepTarget);
+      const col = activeSim().collider;
+      showToast(`⚛️ Tekillik Çarpışması ateşlendi (t=${col.pulseStep}, √s=${col.energyTev} TeV): ${col.annihilations} çift yok oluşu, ${col.horizonEdges} ER ufuk köprüsü!`);
+    }
+
+    function playColliderShockwave() {
+      if (!$('colliderToggle').checked) $('colliderToggle').checked = true;
+      const stepTarget = parseInt($('colliderStepSlider').value, 10) || 22;
+      runInteractiveSim(Math.max(0, stepTarget - 1));
+      togglePlayback();
     }
 
     function stopPlayback() {
@@ -1499,6 +1642,7 @@
       standard:  { topology: 'adaptive_hierarchy', infiltration: 'hub',       chaos: 30, drain: 0.50, sens: 0.55, contagion: 0.24, buffer: 0.18, helix: true, particles: 'sm' },
       ghosts:    { topology: 'adaptive_hierarchy', infiltration: 'random',    chaos: 15, drain: 0.50, sens: 0.80, contagion: 0.24, buffer: 0.18, helix: true, particles: 'neutrinos' },
       planck:    { topology: 'adaptive_hierarchy', infiltration: 'hub',       chaos: 10, drain: 0.30, sens: 0.55, contagion: 0.24, buffer: 0.18, helix: true, planck: 0.40 },
+      collider:  { topology: 'adaptive_hierarchy', infiltration: 'hub',       chaos: 30, drain: 0.45, sens: 0.55, contagion: 0.24, buffer: 0.18, helix: true, particles: 'sm', cosmo: 'cern', planck: 0.15, higgs: 0.40, collider: true, colliderEnergy: 1.00, colliderStep: 22 },
     };
 
     function updateThresholdHint() {
@@ -1511,6 +1655,7 @@
         if (!p) return;
         $('topologySelect').value = p.topology;
         $('infiltrationSelect').value = p.infiltration;
+        if (p.cosmo) $('cosmoSelect').value = p.cosmo;
         $('chaosRatioSlider').value = p.chaos; $('chaosRatioVal').textContent = `${p.chaos}%`;
         $('drainSlider').value = p.drain; $('drainVal').textContent = p.drain.toFixed(2);
         $('sensSlider').value = p.sens; $('sensVal').textContent = p.sens.toFixed(2);
@@ -1521,9 +1666,14 @@
         $('particleSelect').value = p.particles || 'PARASITE';
         $('planckSlider').value = p.planck || 0; $('planckVal').textContent = (p.planck || 0).toFixed(2);
         $('higgsSlider').value = p.higgs || 0; $('higgsVal').textContent = (p.higgs || 0).toFixed(2);
+        $('colliderToggle').checked = !!p.collider;
+        const cE = p.colliderEnergy || 1.0;
+        const cT = p.colliderStep || 22;
+        $('colliderEnergySlider').value = cE.toFixed(2); $('colliderEnergyVal').textContent = `${(13.6 * cE).toFixed(1)} TeV`;
+        $('colliderStepSlider').value = cT; $('colliderStepVal').textContent = `t = ${cT}`;
         updateSwarmSummary();
         updateThresholdHint();
-        runInteractiveSim();
+        runInteractiveSim(p.collider ? cT : null);
         showToast(`Senaryo yüklendi: ${btn.querySelector('span').textContent}`);
       });
     });
@@ -1533,6 +1683,22 @@
     $('cosmoSelect').addEventListener('change', updateSwarmSummary);
     $('planckSlider').addEventListener('input', e => { $('planckVal').textContent = parseFloat(e.target.value).toFixed(2); });
     $('higgsSlider').addEventListener('input', e => { $('higgsVal').textContent = parseFloat(e.target.value).toFixed(2); });
+    $('colliderEnergySlider').addEventListener('input', e => { $('colliderEnergyVal').textContent = `${(13.6 * parseFloat(e.target.value)).toFixed(1)} TeV`; });
+    $('colliderStepSlider').addEventListener('input', e => { $('colliderStepVal').textContent = `t = ${e.target.value}`; });
+    $('colliderToggle').addEventListener('change', () => runInteractiveSim($('colliderToggle').checked ? parseInt($('colliderStepSlider').value, 10) : null));
+    $('fireColliderBtn').addEventListener('click', fireColliderPulse);
+    $('playShockBtn').addEventListener('click', playColliderShockwave);
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      const inpType = (e.target && e.target.type ? String(e.target.type) : '').toLowerCase();
+      const isTextEntry = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(inpType));
+      if (isTextEntry) return;
+      if (e.key === 'x' || e.key === 'X') {
+        e.preventDefault();
+        fireColliderPulse();
+      }
+    });
     [['drainSlider', 'drainVal'], ['sensSlider', 'sensVal'], ['contagionSlider', 'contagionVal'], ['bufferSlider', 'bufferVal']].forEach(([s, v]) => {
       $(s).addEventListener('input', e => { $(v).textContent = parseFloat(e.target.value).toFixed(2); updateThresholdHint(); });
     });

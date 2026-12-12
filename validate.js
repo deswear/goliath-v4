@@ -226,5 +226,18 @@ test('ARGUS Kripto Flash-Crash Adrenalin + Fibonacci (%61.8 boğaz kilidi / %23.
   return `Adrenalin ${bt.adrenalineBot.finalEquity} TL (DD %${bt.adrenalineBot.maxDrawdownPct}) vs Standart ${bt.standardBot.finalEquity} TL (DD %${bt.standardBot.maxDrawdownPct})`;
 });
 
+console.log('19) Çarpıştırıcı / Kuantum Tekillik Darbesi (Collider Pulse & Antimatter Singularity)');
+test('13.6 TeV çarpıştırıcı darbesi deterministik çift yok oluşu, ER ufuk köprüsü ve Hawking soğuması üretir', () => {
+  const a = new E.GoliathSim({ ...E.COLLIDER_SINGULARITY_PRESET, seed: 42, recordSnapshots: true }).run();
+  const b = new E.GoliathSim({ ...E.COLLIDER_SINGULARITY_PRESET, seed: 42, recordSnapshots: true }).run();
+  assert(a.collider && a.collider.active && a.collider.energyTev === 13.6, 'collider aktif değil');
+  assert(eqArr(a.csi, b.csi) && a.collider.annihilations === b.collider.annihilations, 'collider deterministik değil');
+  assert(a.collider.annihilations > 0 && a.collider.horizonEdges > 0 && a.collider.shockwavePeak > 0.4, 'şok telemetrisi eksik');
+  assert(a.collider.hawkingRelief > 0 && a.snapshots[22].colliderShock > 0.4, 'Hawking veya snapshot şoku eksik');
+  const exp = E.runColliderSingularityExperiment({}, { seeds: 6, collider_energy: 1.0, collider_step: 22 });
+  assert(exp.meanAnnihilations > 0 && exp.meanHorizonEdges > 0 && Number.isFinite(exp.pulsedCsi.mean), 'deney özeti hatalı');
+  return `√s=${a.collider.energyTev}TeV, yokOluş=${a.collider.annihilations}, ER_köprü=${a.collider.horizonEdges}, Φ_max=${a.collider.shockwavePeak.toFixed(3)}, Hawking=${a.collider.hawkingRelief.toFixed(2)}`;
+});
+
 console.log(`\nBirim testleri: ${passed} geçti, ${failed} kaldı`);
 if (failed > 0) process.exit(1);

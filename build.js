@@ -20,6 +20,12 @@ function buildV4Html() {
 }
 
 if (require.main === module) {
+  const tmplPath = path.join(__dirname, 'template.html');
+  const rawTmpl = fs.readFileSync(tmplPath, 'utf8');
+  const syncedTmpl = injectStrictCsp(rawTmpl);
+  if (syncedTmpl !== rawTmpl) {
+    fs.writeFileSync(tmplPath, syncedTmpl, 'utf8');
+  }
   const out = buildV4Html();
   fs.writeFileSync(path.join(__dirname, 'goliath-v4.0.html'), out, 'utf8');
   fs.writeFileSync(path.join(__dirname, 'index.html'), out, 'utf8');
