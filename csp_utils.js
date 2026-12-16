@@ -24,6 +24,25 @@ function sha256CspHash(scriptBody) {
 }
 
 /**
+ * Parse a CSP directive string into a case-insensitive directive map.
+ * Duplicate directives are ignored after their first occurrence.
+ * @param {string} cspString
+ * @returns {Record<string, string[]>}
+ */
+function parseCspDirectives(cspString) {
+  const directives = {};
+  if (cspString == null) return directives;
+  for (const rawPart of String(cspString).split(";")) {
+    const tokens = rawPart.trim().split(/\s+/);
+    if (!tokens[0]) continue;
+    const name = tokens[0].toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(directives, name)) continue;
+    directives[name] = tokens.slice(1);
+  }
+  return directives;
+}
+
+/**
  * Inspect an HTML document to extract:
  *  - legitimate HTTPS origins referenced by `<script src="...">`
  *  - exact LF-normalized `'sha256-...'` hashes for all inline executable `<script>` blocks
@@ -171,6 +190,7 @@ function injectStrictCsp(html) {
 module.exports = {
   normalizeLf,
   sha256CspHash,
+  parseCspDirectives,
   inspectHtmlForCsp,
   buildStrictCspContent,
   injectStrictCsp,

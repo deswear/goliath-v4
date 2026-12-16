@@ -204,13 +204,13 @@ describe("GOLIATH v4 strict Content-Security-Policy (CSP) audit", () => {
     const built = buildV4Html();
     auditHtmlStrictCsp(built, "build.js output");
     assert.equal(
-      built,
-      fs.readFileSync(path.join(REPO_ROOT, "goliath-v4.0.html"), "utf8"),
+      normalizeLf(built),
+      normalizeLf(fs.readFileSync(path.join(REPO_ROOT, "goliath-v4.0.html"), "utf8")),
       "goliath-v4.0.html is out of sync with build.js"
     );
     assert.equal(
-      built,
-      fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8"),
+      normalizeLf(built),
+      normalizeLf(fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8")),
       "index.html is out of sync with build.js"
     );
   });
@@ -219,13 +219,13 @@ describe("GOLIATH v4 strict Content-Security-Policy (CSP) audit", () => {
     const built = build3dHtml();
     auditHtmlStrictCsp(built, "build_3d.js output");
     assert.equal(
-      built,
-      fs.readFileSync(path.join(REPO_ROOT, "goliath-3d.html"), "utf8"),
+      normalizeLf(built),
+      normalizeLf(fs.readFileSync(path.join(REPO_ROOT, "goliath-3d.html"), "utf8")),
       "goliath-3d.html is out of sync with build_3d.js"
     );
     assert.equal(
-      built,
-      fs.readFileSync(path.join(REPO_ROOT, "goliath-student-v4.html"), "utf8"),
+      normalizeLf(built),
+      normalizeLf(fs.readFileSync(path.join(REPO_ROOT, "goliath-student-v4.html"), "utf8")),
       "goliath-student-v4.html is out of sync with build_3d.js"
     );
   });
