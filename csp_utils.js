@@ -43,6 +43,40 @@ function parseCspDirectives(cspString) {
 }
 
 /**
+ * Diagnose the high-impact parts of a CSP policy.
+ * Scores are deliberately deterministic so generated-page audits can compare
+ * policies without depending on browser-specific CSP behavior.
+ * @param {string} cspHeader
+ * @returns {{ok: boolean, score: number, findings: Array<{code: string, directive?: string, token?: string, penalty: number}>}}
+ */
+function diagnoseCspPolicy(cspHeader) {
+  const directives = parseCspDirectives(cspHeader);
+  const findings = [];
+  const critical = ["default-src", "script-src", "object-src", "base-uri"];
+
+  for (const directive of critical) {
+    if (!Object.prototype.hasOwnProperty.call(directives, directive)) {
+      findings.push({ code: "missing-directive", directive, penalty: 15 });
+    }
+  }
+
+  for (const [directive, sources] of Object.entries(directives)) {
+    for (const token of sources) {
+      if (token === "'unsafe-inline'") {
+        findings.push({ code: "unsafe-inline", directive, token, penalty: 20 });
+      } else if (token === "'unsafe-eval'") {
+        findings.push({ code: "unsafe-eval", directive, token, penalty: 20 });
+      } else if (token === "*") {
+        findings.push({ code: "wildcard-source", directive, token, penalty: 10 });
+      }
+    }
+  }
+
+  const score = Math.max(0, Math.min(100, 100 - findings.reduce((sum, finding) => sum + finding.penalty, 0)));
+  return { ok: findings.length === 0, score, findings };
+}
+
+/**
  * Inspect an HTML document to extract:
  *  - legitimate HTTPS origins referenced by `<script src="...">`
  *  - exact LF-normalized `'sha256-...'` hashes for all inline executable `<script>` blocks
@@ -191,6 +225,7 @@ module.exports = {
   normalizeLf,
   sha256CspHash,
   parseCspDirectives,
+  diagnoseCspPolicy,
   inspectHtmlForCsp,
   buildStrictCspContent,
   injectStrictCsp,
