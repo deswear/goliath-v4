@@ -13,7 +13,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 const { buildV4Html } = require(path.join(REPO_ROOT, "build.js"));
 const { build3dHtml } = require(path.join(REPO_ROOT, "build_3d.js"));
-const { injectStrictCsp, sha256CspHash } = require(path.join(REPO_ROOT, "csp_utils.js"));
+const { injectStrictCsp, sha256CspHash, diagnoseCspPolicy } = require(path.join(REPO_ROOT, "csp_utils.js"));
 
 function collectHtmlFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -247,5 +247,41 @@ describe("GOLIATH v4 strict Content-Security-Policy (CSP) audit", () => {
     const mutated = injected.replace("const y = 2;", "const y = 3;");
     const refreshed = injectStrictCsp(mutated);
     auditHtmlStrictCsp(refreshed, "refreshed synthetic sample");
+  });
+
+  it("diagnoses a complete policy as compliant", () => {
+    const result = diagnoseCspPolicy(
+      "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'"
+    );
+    assert.deepEqual(result, { ok: true, score: 100, findings: [] });
+  });
+
+  it("reports unsafe sources and wildcard sources with their directive context", () => {
+    const result = diagnoseCspPolicy(
+      "default-src *; script-src 'self' 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'self'"
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.score, 50);
+    assert.deepEqual(result.findings.map(({ code, directive, token }) => ({ code, directive, token })), [
+      { code: "wildcard-source", directive: "default-src", token: "*" },
+      { code: "unsafe-inline", directive: "script-src", token: "'unsafe-inline'" },
+      { code: "unsafe-eval", directive: "script-src", token: "'unsafe-eval'" },
+    ]);
+  });
+
+  it("penalizes each missing critical directive and clamps at zero", () => {
+    const missing = diagnoseCspPolicy("");
+    assert.equal(missing.ok, false);
+    assert.equal(missing.score, 40);
+    assert.deepEqual(missing.findings.map((finding) => finding.directive), [
+      "default-src", "script-src", "object-src", "base-uri",
+    ]);
+
+    const hostile = diagnoseCspPolicy(
+      "default-src * * *; script-src * 'unsafe-inline' 'unsafe-eval' *; object-src *; base-uri *"
+    );
+    assert.equal(hostile.ok, false);
+    assert.equal(hostile.score, 0);
+    assert.ok(hostile.score >= 0 && hostile.score <= 100);
   });
 });
