@@ -221,6 +221,205 @@ function injectStrictCsp(html) {
   throw new Error("HTML document is missing a <head> tag for CSP injection.");
 }
 
+function _hasDangerousOwnKey(obj) {
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function _ownOrDefault(obj, field, fallback) {
+  return Object.prototype.hasOwnProperty.call(obj, field) ? obj[field] : fallback;
+}
+
+function _isValidSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) || _hasDangerousOwnKey(snapshot)) {
+    return false;
+  }
+  const numericFields = ["missingHeadersCount", "unsafeSinksCount", "auditPassRate", "passRate", "failedGates", "p95LatencyMs"];
+  for (const field of numericFields) {
+    if (Object.prototype.hasOwnProperty.call(snapshot, field)) {
+      const val = snapshot[field];
+      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
+        return false;
+      }
+      if ((field === "auditPassRate" || field === "passRate") && val > 100) {
+        return false;
+      }
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(snapshot, "cspStrict") && typeof snapshot.cspStrict !== "boolean") {
+    return false;
+  }
+  return true;
+}
+
+function _coerceMetricNumber(value, fallback = 0) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function _sanitizeReportText(value, fallback = "N/A") {
+  const cleaned = String(value ?? "")
+    .replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ")
+    .replace(/[<>|`]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || fallback;
+}
+
+/**
+ * Compare security and swarm release metrics against a baseline snapshot.
+ * @param {Record<string, any>} baseline
+ * @param {Record<string, any>} candidate
+ * @returns {{ status: 'PASS' | 'WARN' | 'BLOCK', regressions: Array<Record<string, any>>, improvements: Array<Record<string, any>>, summary: Record<string, any> }}
+ */
+function evaluateSecuritySwarmRegression(baseline, candidate) {
+  if (!_isValidSnapshot(baseline) || !_isValidSnapshot(candidate)) {
+    return {
+      status: "BLOCK",
+      regressions: [
+        {
+          severity: "P0",
+          metric: "invalid_snapshot",
+          message: "Baseline or candidate snapshot failed structural or numeric validation."
+        }
+      ],
+      improvements: [],
+      summary: {
+        regressionCount: 1,
+        improvementCount: 0,
+        passRateDelta: 0,
+        latencyDeltaPct: 0
+      }
+    };
+  }
+
+  const baseCsp = _ownOrDefault(baseline, "cspStrict", true) !== false;
+  const candCsp = _ownOrDefault(candidate, "cspStrict", true) !== false;
+  const baseMissing = _ownOrDefault(baseline, "missingHeadersCount", 0);
+  const candMissing = _ownOrDefault(candidate, "missingHeadersCount", 0);
+  const baseSinks = _ownOrDefault(baseline, "unsafeSinksCount", 0);
+  const candSinks = _ownOrDefault(candidate, "unsafeSinksCount", 0);
+  const baseAudit = _ownOrDefault(baseline, "auditPassRate", 100);
+  const candAudit = _ownOrDefault(candidate, "auditPassRate", 100);
+  const basePass = _ownOrDefault(baseline, "passRate", 100);
+  const candPass = _ownOrDefault(candidate, "passRate", 100);
+  const baseFailed = _ownOrDefault(baseline, "failedGates", 0);
+  const candFailed = _ownOrDefault(candidate, "failedGates", 0);
+  const baseLatency = _ownOrDefault(baseline, "p95LatencyMs", 0);
+  const candLatency = _ownOrDefault(candidate, "p95LatencyMs", 0);
+
+  const regressions = [];
+  const improvements = [];
+
+  if (baseCsp && !candCsp) {
+    regressions.push({ severity: "P0", metric: "cspStrict", baseline: true, candidate: false, message: "Strict CSP compliance dropped." });
+  } else if (!baseCsp && candCsp) {
+    improvements.push({ metric: "cspStrict", baseline: false, candidate: true, message: "Strict CSP compliance restored." });
+  }
+
+  if (candSinks > baseSinks) {
+    regressions.push({ severity: "P0", metric: "unsafeSinksCount", baseline: baseSinks, candidate: candSinks, message: `Unsafe DOM/eval sinks increased from ${baseSinks} to ${candSinks}.` });
+  } else if (candSinks < baseSinks) {
+    improvements.push({ metric: "unsafeSinksCount", baseline: baseSinks, candidate: candSinks, message: `Unsafe DOM/eval sinks reduced from ${baseSinks} to ${candSinks}.` });
+  }
+
+  if (candFailed > 0) {
+    regressions.push({ severity: "P0", metric: "failedGates", baseline: baseFailed, candidate: candFailed, message: `Release has ${candFailed} failed security/swarm gate(s).` });
+  } else if (baseFailed > 0 && candFailed === 0) {
+    improvements.push({ metric: "failedGates", baseline: baseFailed, candidate: 0, message: "All previously failing release gates now pass." });
+  }
+
+  if (candMissing > baseMissing) {
+    regressions.push({ severity: "P1", metric: "missingHeadersCount", baseline: baseMissing, candidate: candMissing, message: `Missing security headers increased from ${baseMissing} to ${candMissing}.` });
+  } else if (candMissing < baseMissing) {
+    improvements.push({ metric: "missingHeadersCount", baseline: baseMissing, candidate: candMissing, message: `Missing security headers reduced from ${baseMissing} to ${candMissing}.` });
+  }
+
+  if (candAudit < baseAudit) {
+    regressions.push({ severity: "P1", metric: "auditPassRate", baseline: baseAudit, candidate: candAudit, message: `Security audit pass rate fell from ${baseAudit}% to ${candAudit}%.` });
+  } else if (candAudit > baseAudit) {
+    improvements.push({ metric: "auditPassRate", baseline: baseAudit, candidate: candAudit, message: `Security audit pass rate improved from ${baseAudit}% to ${candAudit}%.` });
+  }
+
+  const passRateDelta = Number((candPass - basePass).toFixed(2));
+  if (passRateDelta < -2) {
+    regressions.push({ severity: "P1", metric: "passRate", baseline: basePass, candidate: candPass, message: `Swarm pass rate dropped by ${Math.abs(passRateDelta)}% (>2% cap).` });
+  } else if (passRateDelta > 0) {
+    improvements.push({ metric: "passRate", baseline: basePass, candidate: candPass, message: `Swarm pass rate improved by +${passRateDelta}%.` });
+  }
+
+  const latencyDeltaPct = baseLatency > 0
+    ? Number((((candLatency - baseLatency) / baseLatency) * 100).toFixed(2))
+    : (candLatency > 0 ? 100 : 0);
+  if (latencyDeltaPct > 20) {
+    regressions.push({ severity: "P2", metric: "p95LatencyMs", baseline: baseLatency, candidate: candLatency, message: `P95 latency increased by +${latencyDeltaPct}% (>20% threshold).` });
+  } else if (latencyDeltaPct < -10) {
+    improvements.push({ metric: "p95LatencyMs", baseline: baseLatency, candidate: candLatency, message: `P95 latency improved by ${latencyDeltaPct}%.` });
+  }
+
+  let status = "PASS";
+  if (regressions.some((r) => r.severity === "P0" || r.severity === "P1")) {
+    status = "BLOCK";
+  } else if (regressions.length > 0) {
+    status = "WARN";
+  }
+
+  return {
+    status,
+    regressions,
+    improvements,
+    summary: {
+      regressionCount: regressions.length,
+      improvementCount: improvements.length,
+      passRateDelta,
+      latencyDeltaPct
+    }
+  };
+}
+
+/**
+ * Render an automated security & swarm regression evaluation as clean Markdown.
+ * @param {ReturnType<typeof evaluateSecuritySwarmRegression>} report
+ * @param {{ release?: string, commit?: string }} [meta]
+ * @returns {string}
+ */
+function formatRegressionReportMarkdown(report, meta = {}) {
+  const safeReport = report && typeof report === "object" ? report : { status: "BLOCK", regressions: [], improvements: [], summary: {} };
+  const release = _sanitizeReportText(meta && meta.release, "unreleased");
+  const commit = _sanitizeReportText(meta && meta.commit, "unknown");
+  const status = _sanitizeReportText(safeReport.status, "BLOCK");
+  const summary = safeReport.summary && typeof safeReport.summary === "object" ? safeReport.summary : {};
+  const regressions = Array.isArray(safeReport.regressions) ? safeReport.regressions : [];
+  const improvements = Array.isArray(safeReport.improvements) ? safeReport.improvements : [];
+  const regCount = Math.max(0, Math.trunc(_coerceMetricNumber(summary.regressionCount, regressions.length)));
+  const impCount = Math.max(0, Math.trunc(_coerceMetricNumber(summary.improvementCount, improvements.length)));
+  const passDelta = _coerceMetricNumber(summary.passRateDelta, 0);
+  const latDelta = _coerceMetricNumber(summary.latencyDeltaPct, 0);
+
+  const lines = [
+    `## Release Regression Gate: ${status}`,
+    `- Release: \`${release}\` | Commit: \`${commit}\``,
+    `- Regressions: ${regCount} | Improvements: ${impCount} | PassRate Delta: ${passDelta}% | P95 Latency Delta: ${latDelta}%`,
+    "",
+    "| Kind | Severity | Metric | Detail |",
+    "| --- | --- | --- | --- |"
+  ];
+
+  for (const r of regressions) {
+    lines.push(`| Regression | ${_sanitizeReportText(r && r.severity, "P1")} | ${_sanitizeReportText(r && r.metric, "unknown")} | ${_sanitizeReportText(r && r.message, "N/A")} |`);
+  }
+  for (const imp of improvements) {
+    lines.push(`| Improvement | INFO | ${_sanitizeReportText(imp && imp.metric, "unknown")} | ${_sanitizeReportText(imp && imp.message, "N/A")} |`);
+  }
+  if (regressions.length === 0 && improvements.length === 0) {
+    lines.push("| BaselineMatch | NONE | all | No security or swarm changes detected. |");
+  }
+  return lines.join("\n");
+}
+
 module.exports = {
   normalizeLf,
   sha256CspHash,
@@ -229,4 +428,6 @@ module.exports = {
   inspectHtmlForCsp,
   buildStrictCspContent,
   injectStrictCsp,
+  evaluateSecuritySwarmRegression,
+  formatRegressionReportMarkdown,
 };
